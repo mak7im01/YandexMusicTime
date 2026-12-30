@@ -1,5 +1,5 @@
 import { SVG_NS } from './constants'
-import { el, svgEl } from './dom-utils'
+import { el } from './dom-utils'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -67,56 +67,34 @@ export function createNavbarManager(
     // ── Find the nav group ──
     function findNavGroup(): Element | null {
         return (
-            document.querySelector('.NavbarDesktop_navigationGroup__eexLF, ul[class*="NavbarDesktop_navigationGroup"]') ||
-            document.querySelector('[class*="NavbarDesktop_root"] ul')
+            document.querySelector('[data-test-id="NAVBAR_NAVIGATION_ITEM_COLLECTION"]')?.closest('ul, ol') ||
+            document.querySelector('[class*="NavbarDesktop_navigationGroup"]') ||
+            document.querySelector('[class*="NavbarDesktop_root"] ul, [class*="NavbarDesktop_root"] ol')
         )
     }
 
     // ── Detect if sidebar is collapsed ──
     function detectCollapsed(group: Element, buttonLi: Element): boolean {
-        const navbar = document.querySelector('[data-test-id="NAVBAR"]')
-        if (navbar) return navbar.className.includes('Navbar_root_collapsed')
-        const other = [...group.children].find(c => c !== buttonLi && c.querySelector('a .nxMXCBiVfgH4oxds3f2y span'))
-        if (!other) return false
-        const anchor = other.querySelector('a')
-        const span = other.querySelector('.nxMXCBiVfgH4oxds3f2y span')
-        return !!(
-            other.className.includes('e1KYSvMXXv0FD4s_yCuw') ||
-            anchor?.className.includes('uw57VJ37U4rAAHDs0zJR') ||
-            span?.className.includes('NavbarDesktop_title_collapsed')
-        )
+        const reference = [...group.children].filter(c => c !== buttonLi)
+            .map(c => c.querySelector<HTMLElement>('a[data-test-id^="NAVBAR_NAVIGATION_ITEM_"]'))
+            .find(Boolean)
+        if (reference) {
+            const label = reference.querySelector<HTMLElement>('span[title]')
+            if (label) {
+                const style = getComputedStyle(label)
+                const wrap = label.parentElement!
+                const wrapStyle = getComputedStyle(wrap)
+                return style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0'
+                    || wrapStyle.display === 'none' || wrapStyle.opacity === '0'
+                    || (reference.getBoundingClientRect().width > 0 && reference.getBoundingClientRect().width <= 56)
+            }
+        }
+        const navbar = group.closest('[data-test-id="NAVBAR"], aside, [class*="Navbar_root"]')
+        return /collapsed/i.test(navbar?.className ?? '')
     }
 
-    // ── Apply collapsed styles ──
     function applyCollapsed(anchor: HTMLElement, collapsed: boolean) {
-        const titleWrap = anchor.querySelector<HTMLElement>('.nxMXCBiVfgH4oxds3f2y')
-        const titleSpan = titleWrap?.querySelector<HTMLElement>('span')
-        anchor.dataset.ymCollapsed = collapsed ? 'true' : 'false'
-        if (titleWrap) {
-            if (collapsed) {
-                titleWrap.style.marginInlineStart = '0px'
-                titleWrap.style.maxWidth = '0px'
-                titleWrap.style.opacity = '0'
-                titleWrap.style.overflow = 'hidden'
-            } else {
-                titleWrap.style.marginInlineStart = ''
-                titleWrap.style.maxWidth = ''
-                titleWrap.style.opacity = ''
-                titleWrap.style.overflow = ''
-            }
-        }
-        if (titleSpan) {
-            titleSpan.classList.toggle('NavbarDesktop_title_collapsed__IH9Bc', collapsed)
-            if (collapsed) {
-                titleSpan.style.opacity = '0'; titleSpan.style.visibility = 'hidden'
-                titleSpan.style.maxWidth = '0px'; titleSpan.style.overflow = 'hidden'
-                titleSpan.style.pointerEvents = 'none'
-            } else {
-                titleSpan.style.opacity = ''; titleSpan.style.visibility = ''
-                titleSpan.style.maxWidth = ''; titleSpan.style.overflow = ''
-                titleSpan.style.pointerEvents = ''
-            }
-        }
+        anchor.dataset.ymCollapsed = String(collapsed)
     }
 
     // ── Tooltip ──
@@ -183,12 +161,12 @@ export function createNavbarManager(
         if (existing) return existing.closest('li') as HTMLLIElement
 
         const li = document.createElement('li')
-        li.className = 'HcfYy4VfnRHqgXzIdL7w kRmUIkcHKD5AgtpPo8wT'
+        li.className = 'ym-stats-nav-item'
         li.setAttribute('aria-current', 'false')
 
         const anchor = document.createElement('a')
-        anchor.className = 'buOTZq_TKQOVyjMLrXvB ZfF8mQ3Iftpwu0aZgDtG yWJHrpNsBvchs9Jjyokk'
-        anchor.setAttribute('role', 'link')
+        anchor.className = 'ym-stats-nav-link'
+        anchor.setAttribute('role', 'button')
         anchor.setAttribute('tabindex', '0')
         anchor.setAttribute('aria-disabled', 'false')
         anchor.setAttribute('aria-label', 'Статистика')
@@ -196,16 +174,17 @@ export function createNavbarManager(
         anchor.id = 'ym-stats-button'
         anchor.href = '#'
         anchor.addEventListener('click', e => { e.preventDefault(); hideTooltip(); onStatsClick() })
+        anchor.addEventListener('keydown', e => { if (e.key === ' ') { e.preventDefault(); anchor.click() } })
         anchor.addEventListener('mouseenter', () => scheduleShowTooltip(anchor))
         anchor.addEventListener('mouseleave', hideTooltip)
         anchor.addEventListener('focus', () => scheduleShowTooltip(anchor))
         anchor.addEventListener('blur', hideTooltip)
 
-        const iconWrap = el('div', '_YzsXZGNK8KeaUFC4Ja1')
+        const iconWrap = el('div', 'ym-stats-nav-icon')
         iconWrap.appendChild(buildNavIcon())
 
-        const textWrap = el('div', 'nxMXCBiVfgH4oxds3f2y')
-        const span = el('span', '_MWOVuZRvUQdXKTMcOPx LezmJlldtbHWqU7l1950 oyQL2RSmoNbNQf3Vc6YI tk7ahHRDYXJMMB879KUA _3_Mxw7Si7j2g4kWjlpR NavbarDesktop_title_animate__XLxaQ', 'Статистика')
+        const textWrap = el('div', 'ym-stats-nav-text')
+        const span = el('span', 'ym-stats-nav-label', 'Статистика')
         span.setAttribute('title', 'Статистика')
         textWrap.appendChild(span)
         anchor.appendChild(iconWrap)
@@ -231,8 +210,6 @@ export function createNavbarManager(
         const collapsed = detectCollapsed(group, li)
         if (isCollapsed !== collapsed || anchor.dataset.ymCollapsed !== String(collapsed)) {
             isCollapsed = collapsed
-            li.classList.toggle('e1KYSvMXXv0FD4s_yCuw', collapsed)
-            anchor.classList.toggle('uw57VJ37U4rAAHDs0zJR', collapsed)
             anchor.classList.toggle('ym-sidebar-collapsed', collapsed)
             applyCollapsed(anchor, collapsed)
             if (!collapsed) hideTooltip()
@@ -250,15 +227,15 @@ export function createNavbarManager(
                 const btn = document.getElementById('ym-stats-button')
                 return (
                     t === btn || t === btn?.closest('li') ||
-                    t === btn?.querySelector('.nxMXCBiVfgH4oxds3f2y') ||
-                    t === btn?.querySelector('.nxMXCBiVfgH4oxds3f2y span')
+                    t === btn?.querySelector('.ym-stats-nav-text') ||
+                    t === btn?.querySelector('.ym-stats-nav-text span')
                 )
             })
             if (!selfMutation) { ensureButton(); syncSidebarState() }
         })
         navObserver.observe(group, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] })
 
-        const navbar = document.querySelector('[data-test-id="NAVBAR"]')
+        const navbar = group.closest('[data-test-id="NAVBAR"], aside, [class*="Navbar_root"]')
         if (navbar && !navObservers.has(navbar)) {
             const obs = new MutationObserver(() => syncSidebarState())
             obs.observe(navbar, { attributes: true, attributeFilter: ['class'] })
